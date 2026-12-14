@@ -1,0 +1,186 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Job Agent</title>
+<style>
+:root{--bg:#f6f7f9;--card:#fff;--text:#1a1d21;--muted:#667085;--line:#e4e7ec;--accent:#2f5bea;--good:#12805c;--mid:#b54708;--low:#b42318}
+@media (prefers-color-scheme:dark){:root{--bg:#0f1115;--card:#171a21;--text:#e8eaed;--muted:#9aa4b2;--line:#2a2f3a;--accent:#7b9bff;--good:#4cc9a0;--mid:#f0a050;--low:#f07a70}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--text);font:15px/1.5 system-ui,Segoe UI,Roboto,sans-serif}
+main{max-width:900px;margin:0 auto;padding:20px 14px 60px}
+h1{font-size:22px;margin:0 0 4px}
+.sub{color:var(--muted);margin-bottom:16px}
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:10px;margin-bottom:16px}
+.stat{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:10px 12px}
+.stat b{display:block;font-size:22px}
+.stat span{color:var(--muted);font-size:13px}
+.controls{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-bottom:16px}
+input,select,button{font:inherit;color:var(--text);background:var(--card);border:1px solid var(--line);border-radius:8px;padding:7px 10px}
+button{cursor:pointer}
+button:hover{border-color:var(--accent)}
+input[type=search]{flex:1;min-width:160px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:14px;margin-bottom:12px}
+.row{display:flex;gap:12px;align-items:flex-start}
+.score{min-width:52px;text-align:center;font-weight:700;font-size:20px;border-radius:10px;padding:6px 0;border:2px solid currentColor}
+.good{color:var(--good)}.mid{color:var(--mid)}.low{color:var(--low)}
+.title{font-weight:600;font-size:16px}
+.meta{color:var(--muted);font-size:13px}
+.reason{margin:8px 0}
+.missing{font-size:13px;color:var(--mid)}
+.actions{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px;align-items:center}
+a.btn{display:inline-block;text-decoration:none;color:var(--text);background:var(--card);border:1px solid var(--line);border-radius:8px;padding:7px 10px}
+a.btn:hover{border-color:var(--accent)}
+details{margin-top:10px}
+summary{cursor:pointer;color:var(--accent)}
+pre{white-space:pre-wrap;font:inherit;background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:10px}
+.warn{color:var(--low);font-size:13px}
+.empty{text-align:center;color:var(--muted);padding:40px 0}
+</style>
+</head>
+<body>
+<main>
+  <h1>Job Agent</h1>
+  <div class="sub" id="sub">Loading...</div>
+  <div class="stats" id="stats"></div>
+  <div class="controls">
+    <input type="search" id="q" placeholder="Search title, company, city">
+    <label>Min score <input type="number" id="min" value="0" min="0" max="100" style="width:70px"></label>
+    <select id="st"><option value="">All statuses</option></select>
+    <select id="sort"><option value="score">Best match</option><option value="new">Newest found</option></select>
+    <button id="backup">Backup</button>
+    <button id="restore">Restore</button>
+    <input type="file" id="file" accept=".json" hidden>
+  </div>
+  <div id="list"></div>
+</main>
+
+<script>
+const KEY = "job-agent-status";
+const STATUSES = ["New", "Applied", "Interview", "Offer", "Rejected"];
+let jobs = [];
+let status = {};
+try { status = JSON.parse(localStorage.getItem(KEY) || "{}"); } catch (e) { status = {}; }
+
+function saveStatus() { try { localStorage.setItem(KEY, JSON.stringify(status)); } catch (e) {} }
+// Escape everything that comes from the internet or an AI before putting it in the page
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const safeUrl = u => /^https?:\/\//i.test(u) ? u : "#";
+const getStatus = j => status[j.url] || "New";
+const scoreClass = n => n >= 75 ? "good" : n >= 55 ? "mid" : "low";
+
+const stSel = document.getElementById("st");
+STATUSES.forEach(s => stSel.insertAdjacentHTML("beforeend", `<option>${s}</option>`));
+
+function renderStats() {
+  const count = s => jobs.filter(j => getStatus(j) === s).length;
+  const items = [["Total", jobs.length], ["To apply", count("New")], ["Applied", count("Applied")],
+                 ["Interviews", count("Interview")], ["Offers", count("Offer")]];
+  document.getElementById("stats").innerHTML =
+    items.map(([k, v]) => `<div class="stat"><b>${v}</b><span>${k}</span></div>`).join("");
+}
+
+function render() {
+  renderStats();
+  const q = document.getElementById("q").value.toLowerCase().trim();
+  const min = Number(document.getElementById("min").value) || 0;
+  const st = stSel.value;
+  const sort = document.getElementById("sort").value;
+
+  let list = jobs.filter(j =>
+    (j.score || 0) >= min &&
+    (!st || getStatus(j) === st) &&
+    (!q || `${j.title} ${j.company} ${j.location}`.toLowerCase().includes(q)));
+
+  list.sort((a, b) => sort === "new"
+    ? String(b.first_seen).localeCompare(String(a.first_seen)) || (b.score || 0) - (a.score || 0)
+    : (b.score || 0) - (a.score || 0));
+
+  const box = document.getElementById("list");
+  if (!list.length) { box.innerHTML = `<div class="empty">No jobs match these filters.</div>`; return; }
+
+  box.innerHTML = list.map(j => {
+    const score = j.score ?? 0;
+    const missing = (j.missing_skills || []).length
+      ? `<div class="missing">Missing: ${(j.missing_skills).map(esc).join(", ")}</div>` : "";
+    const options = STATUSES.map(s => `<option ${s === getStatus(j) ? "selected" : ""}>${s}</option>`).join("");
+    let letter = "";
+    if (j.letter) {
+      const subject = encodeURIComponent("Application: " + j.title);
+      const body = encodeURIComponent(j.letter);
+      letter = `<details><summary>Cover letter${j.letter_ok === false ? " (needs review)" : ""}</summary>
+        ${j.letter_ok === false ? `<div class="warn">${(j.letter_problems || []).map(esc).join("; ")}</div>` : ""}
+        <pre>${esc(j.letter)}</pre>
+        <div class="actions">
+          <button data-copy="${esc(j.url)}">Copy letter</button>
+          <a class="btn" href="mailto:?subject=${subject}&body=${body}">Open in email</a>
+        </div></details>`;
+    }
+    return `<div class="card">
+      <div class="row">
+        <div class="score ${scoreClass(score)}">${score}</div>
+        <div style="flex:1">
+          <div class="title">${esc(j.title)}</div>
+          <div class="meta">${esc(j.company)} · ${esc(j.location)} · ${esc(j.source)} · found ${esc(j.first_seen)}${j.posted ? " · posted " + esc(j.posted) : ""}</div>
+        </div>
+      </div>
+      <div class="reason">${esc(j.reason || "Not scored yet.")}</div>
+      ${missing}
+      <div class="actions">
+        <a class="btn" href="${esc(safeUrl(j.url))}" target="_blank" rel="noopener noreferrer">Open job</a>
+        <select data-status="${esc(j.url)}">${options}</select>
+      </div>
+      ${letter}
+    </div>`;
+  }).join("");
+}
+
+// One listener for all status dropdowns and copy buttons
+document.getElementById("list").addEventListener("change", e => {
+  const url = e.target.dataset.status;
+  if (url) { status[url] = e.target.value; saveStatus(); render(); }
+});
+document.getElementById("list").addEventListener("click", e => {
+  const url = e.target.dataset.copy;
+  if (!url) return;
+  const job = jobs.find(j => j.url === url);
+  navigator.clipboard.writeText(job.letter).then(() => {
+    e.target.textContent = "Copied";
+    setTimeout(() => e.target.textContent = "Copy letter", 1500);
+  });
+});
+
+["q", "min", "st", "sort"].forEach(id =>
+  document.getElementById(id).addEventListener("input", render));
+
+document.getElementById("backup").onclick = () => {
+  const blob = new Blob([JSON.stringify(status, null, 2)], {type: "application/json"});
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(blob);
+  a.download = "job-agent-tracker.json";
+  a.click();
+};
+document.getElementById("restore").onclick = () => document.getElementById("file").click();
+document.getElementById("file").onchange = e => {
+  const f = e.target.files[0];
+  if (!f) return;
+  f.text().then(t => {
+    try { status = JSON.parse(t); saveStatus(); render(); }
+    catch (err) { alert("That file is not a valid tracker backup."); }
+  });
+};
+
+fetch("jobs.json", {cache: "no-store"})
+  .then(r => { if (!r.ok) throw new Error(r.status); return r.json(); })
+  .then(data => {
+    jobs = data;
+    document.getElementById("sub").textContent = `${jobs.length} jobs · scored by AI against your profile`;
+    render();
+  })
+  .catch(() => {
+    document.getElementById("sub").textContent = "Could not load jobs.json. Run build_site.py and open this page through a local server.";
+  });
+</script>
+</body>
+</html>

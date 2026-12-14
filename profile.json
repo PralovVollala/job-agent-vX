@@ -1,0 +1,56 @@
+{
+  "name": "Suman Dodda",
+  "email": "pralov0223@gmail.com",
+  "target_roles": [
+    "Vice President - Technology Risk",
+    "Director - Technology Risk and Controls",
+    "Senior Manager - IT Risk and Compliance",
+    "Head of Technology Risk",
+    "Technology Risk Governance Lead",
+    "IT Controls Director",
+    "Operational Risk Director",
+    "Cybersecurity Risk Management Lead",
+    "IT Audit Director",
+    "Information Security Risk Lead"
+  ],
+  "core_skills": [
+    "Technology Risk Management",
+    "Technology Risk and Controls",
+    "IT Risk Management",
+    "IT General Controls (ITGC)",
+    "Operational Risk Management",
+    "Enterprise Risk Management",
+    "Risk Assessment",
+    "Risk Governance",
+    "Internal Audit",
+    "IT Compliance",
+    "COBIT",
+    "NIST",
+    "IAM Compliance",
+    "Information Security",
+    "Cybersecurity Risk",
+    "Operations Management",
+    "Controls Testing",
+    "Risk and Compliance"
+  ],
+  "cities": ["Hyderabad", "Bangalore", "Remote"],
+  "summary": "Senior Technology Risk and Controls professional with approximately 19 years of experience, currently serving as Vice President at Wells Fargo. Previous experience includes Assistant Vice President at Wells Fargo and IT Risk and Compliance Manager at Genpact. Expertise in technology risk management, ITGC, operational risk, enterprise risk management, internal audit, IT compliance, COBIT, NIST and IAM compliance. Seeking senior leadership opportunities in Technology Risk, IT Governance, Risk and Compliance, Technology Controls and Cybersecurity Risk.",
+  "searches": [
+    "site:naukri.com technology risk director Hyderabad",
+    "site:naukri.com IT risk and controls senior manager Bangalore",
+    "site:linkedin.com/jobs technology risk vice president Hyderabad",
+    "site:linkedin.com/jobs IT governance risk compliance director Bangalore",
+    "site:indeed.com IT audit director Hyderabad",
+    "site:foundit.in cybersecurity risk lead Bangalore",
+    "site:glassdoor.co.in technology risk and controls Hyderabad",
+    "site:linkedin.com/posts hiring technology risk director Hyderabad"
+  ],
+  "settings": {
+    "max_post_age_days": 10,
+    "min_score_for_letter": 60,
+    "max_letters_per_run": 3,
+    "searches_per_run": 2,
+    "models": ["openai/gpt-oss-120b", "openai/gpt-oss-20b"],
+    "title_keywords": ["risk", "control", "audit", "compliance", "governance", "security", "cyber", "grc"]
+  }
+}
